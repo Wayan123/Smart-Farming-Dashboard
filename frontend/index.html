@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Farming - IoT Irrigation System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="aurora"></div>
+
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="brand-mark">SF</div>
+      <p class="eyebrow">Protected Simulation</p>
+      <h1>Smart Farming Control Room</h1>
+      <p class="muted">Dashboard irigasi, relay, pompa, LoRa node, rule engine, dan parameter sistem berbasis data dummy realtime.</p>
+      <form id="loginForm" class="login-form">
+        <label for="passwordInput">Password akses</label>
+        <div class="password-row">
+          <input id="passwordInput" type="password" placeholder="Masukkan password" autocomplete="current-password" required>
+          <button type="submit">Masuk</button>
+        </div>
+        <p id="loginError" class="form-error" hidden>Password salah.</p>
+      </form>
+      <div class="login-hint">
+        <span>Mode demo</span>
+        <span>ESP32 + LoRa + 4G + Telegram</span>
+      </div>
+    </div>
+  </section>
+
+  <main id="appShell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-leaf">SF</div>
+        <div>
+          <strong>Smart Farming</strong>
+          <span>IoT Irrigation System</span>
+        </div>
+      </div>
+      <nav class="nav" id="mainNav">
+        <button class="nav-item active" data-page="dashboard"><span>Grid</span>Dashboard</button>
+        <button class="nav-item" data-page="zones"><span>Valve</span>Zona & Relay</button>
+        <button class="nav-item" data-page="pumps"><span>Pump</span>Pompa</button>
+        <button class="nav-item" data-page="fertigation"><span>Mix</span>Fertigasi</button>
+        <button class="nav-item" data-page="sensors"><span>Sense</span>Sensor</button>
+        <button class="nav-item" data-page="rules"><span>Logic</span>Otomasi & Logika</button>
+        <button class="nav-item" data-page="schedule"><span>Clock</span>Jadwal & Timer</button>
+        <button class="nav-item" data-page="alerts"><span>Alert</span>Alert & Notifikasi</button>
+        <button class="nav-item" data-page="logs"><span>Log</span>Data Log</button>
+        <button class="nav-item" data-page="settings"><span>Gear</span>Pengaturan Sistem</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="signal-bars"><span></span><span></span><span></span><span></span></div>
+        <p>Gateway LoRa aktif</p>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <header class="topbar">
+        <button id="menuToggle" class="icon-button mobile-only">Menu</button>
+        <div class="status-cluster">
+          <div class="status-card"><span>Sistem Status</span><strong id="systemStatus">ONLINE</strong></div>
+          <div class="status-card"><span>Mode Sistem</span><strong id="systemMode">AUTO</strong></div>
+        </div>
+        <div class="clock" id="clockText">--</div>
+        <div class="top-actions">
+          <button class="icon-button" id="refreshBtn">Refresh</button>
+          <button class="icon-button has-dot" data-page-jump="alerts">Alert</button>
+          <button class="avatar" id="logoutBtn" title="Logout">OD</button>
+        </div>
+      </header>
+
+      <section class="page active" id="page-dashboard">
+        <div class="page-title">
+          <div>
+            <p class="eyebrow">Dashboard Utama</p>
+            <h2>Ringkasan Sistem</h2>
+          </div>
+          <div class="quick-actions">
+            <button class="secondary" id="autoModeBtn">Mode AUTO</button>
+            <button class="primary" id="flushRainBtn">Bilas Hujan Manual</button>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <section class="panel field-panel">
+            <div class="panel-head">
+              <div><h3>Peta Zona Lahan</h3><p>Overlay status valve dan moisture</p></div>
+              <span class="live-pill">LIVE</span>
+            </div>
+            <div class="farm-map" id="farmMap"></div>
+          </section>
+
+          <section class="panel pump-panel">
+            <div class="panel-head"><div><h3>Status Pompa</h3><p>Distribusi, bilas, dan fertigasi</p></div></div>
+            <div id="pumpList" class="pump-list"></div>
+          </section>
+
+          <section class="metric-row" id="metricRow"></section>
+
+          <section class="panel alert-panel">
+            <div class="panel-head"><div><h3>Peringatan</h3><p>Prioritas terbaru</p></div><button class="text-button" data-page-jump="alerts">Lihat Semua</button></div>
+            <div id="alertList" class="alert-list"></div>
+          </section>
+
+          <section class="panel node-panel">
+            <div class="panel-head"><div><h3>Status Node (LoRa)</h3><p>RSSI, baterai, dan update terakhir</p></div></div>
+            <div class="table-wrap"><table><thead><tr><th>Node</th><th>RSSI</th><th>Battery</th><th>Status</th><th>Update</th></tr></thead><tbody id="nodeRows"></tbody></table></div>
+          </section>
+
+          <section class="panel chart-panel">
+            <div class="panel-head"><div><h3>Grafik Soil Moisture</h3><p>Tren hari ini per zona</p></div></div>
+            <canvas id="soilChart" width="760" height="320"></canvas>
+          </section>
+        </div>
+      </section>
+
+      <section class="page" id="page-zones">
+        <div class="page-title">
+          <div><p class="eyebrow">Menu Zona & Relay</p><h2>Zona & Relay</h2></div>
+          <button class="primary" id="addZoneBtn">Tambah Relay / Zona</button>
+        </div>
+        <section class="panel">
+          <div class="table-wrap"><table><thead><tr><th>Zona</th><th>Status</th><th>Relay / Valve</th><th>Mode</th><th>Durasi</th><th>Soil</th><th>Aksi</th></tr></thead><tbody id="zoneRows"></tbody></table></div>
+        </section>
+        <section class="panel split-panel">
+          <form id="zoneForm" class="smart-form">
+            <div class="panel-head"><div><h3>Tambah / Edit Relay</h3><p>Konfigurasi zona dinamis tersimpan di backend demo</p></div></div>
+            <input type="hidden" name="id" id="zoneId">
+            <div class="form-grid">
+              <label>Nama Relay<input name="relay" value="RELAY 5"></label>
+              <label>Nama Zona<input name="name" value="ZONA E"></label>
+              <label>GPIO / PIN<input name="pin" type="number" value="26"></label>
+              <label>Tipe<select name="type"><option>Solenoid Valve</option><option>Pompa / Motor</option><option>Pompa Nutrisi</option><option>Lampu / Fertigasi</option><option>Custom</option></select></label>
+              <label>Mode Default<select name="mode"><option>AUTO</option><option>MANUAL</option></select></label>
+              <label>Durasi Default<input name="duration" type="number" value="10"></label>
+              <label>Urutan Zoning<input name="order" type="number" value="5"></label>
+              <label>Soil Awal<input name="soil" type="number" value="42"></label>
+              <label class="wide">Deskripsi<textarea name="description">Zona tambahan untuk simulasi ekspansi lahan.</textarea></label>
+            </div>
+            <div class="form-actions"><button type="reset" class="secondary">Batal</button><button type="submit" class="primary">Simpan</button></div>
+          </form>
+          <aside class="info-stack">
+            <div class="info-card"><h4>Informasi</h4><p>Relay baru langsung muncul di tabel dan bisa dipakai oleh rule engine. Pada sistem nyata, pin GPIO perlu divalidasi terhadap firmware gateway.</p></div>
+            <div class="info-card"><h4>Tipe Relay</h4><ul><li>Solenoid Valve</li><li>Pompa / Motor</li><li>Pompa Nutrisi</li><li>Lampu / Fertigasi</li><li>Custom</li></ul></div>
+          </aside>
+        </section>
+      </section>
+
+      <section class="page" id="page-pumps">
+        <div class="page-title"><div><p class="eyebrow">Menu Pompa</p><h2>Kontrol Pompa</h2></div></div>
+        <div class="card-grid" id="pumpCards"></div>
+      </section>
+
+      <section class="page" id="page-fertigation">
+        <div class="page-title"><div><p class="eyebrow">Menu Fertigasi</p><h2>Fertigasi Nutrisi</h2></div><button class="primary">Simulasi Dosis</button></div>
+        <div class="panel placeholder-panel"><h3>Recipe Nutrisi A</h3><p>EC target 1.8 mS/cm, pH target 6.2, durasi injeksi 3 menit. Modul ini siap dikembangkan untuk dosing pump A/B mix.</p></div>
+      </section>
+
+      <section class="page" id="page-sensors">
+        <div class="page-title"><div><p class="eyebrow">Menu Sensor</p><h2>Sensor & Node</h2></div></div>
+        <div class="card-grid" id="sensorCards"></div>
+      </section>
+
+      <section class="page" id="page-rules">
+        <div class="page-title"><div><p class="eyebrow">Menu Otomasi & Logika</p><h2>Daftar Rule / Logika</h2></div><button class="primary" id="addRuleBtn">Tambah Rule</button></div>
+        <div class="rule-list" id="ruleList"></div>
+        <section class="panel split-panel">
+          <form id="ruleForm" class="smart-form">
+            <div class="panel-head"><div><h3>Edit Rule / Logika</h3><p>Rule builder dummy dengan operator AND / OR</p></div></div>
+            <input type="hidden" name="id" id="ruleId">
+            <label>Nama Rule<input name="name" value="Irigasi Otomatis Zona A"></label>
+            <div class="rule-builder">
+              <div class="builder-block"><span>IF</span><label>Sensor<select name="sensor"><option>Soil Moisture Zona A</option><option>Rain Sensor</option><option>Durasi Tidak Hujan</option><option>Jam</option></select></label><label>Operator<select name="operator"><option>&lt;</option><option>&gt;</option><option>=</option><option>antara</option></select></label><label>Nilai<input name="value" value="35%"></label></div>
+              <div class="logic-toggle"><label><input type="radio" name="logic" value="AND" checked> AND</label><label><input type="radio" name="logic" value="OR"> OR</label></div>
+              <div class="builder-block"><span>THEN</span><label>Perangkat<select name="device"><option>RELAY 1 - ZONA A</option><option>Pompa Bilas Hujan</option><option>Pompa Nutrisi</option></select></label><label>Aksi<select name="action"><option>ON</option><option>OFF</option></select></label><label>Durasi<input name="duration" value="10 menit"></label></div>
+            </div>
+            <div class="form-actions"><button type="reset" class="secondary">Batal</button><button type="submit" class="primary">Simpan Rule</button></div>
+          </form>
+          <aside class="info-stack"><div class="info-card"><h4>Operator Logika</h4><p><strong>AND</strong> berarti semua kondisi harus benar. <strong>OR</strong> cukup salah satu kondisi benar.</p></div><div class="info-card"><h4>Safety</h4><p>Di sistem produksi, rule perlu conflict detection agar dua rule tidak memberi perintah bertentangan.</p></div></aside>
+        </section>
+      </section>
+
+      <section class="page" id="page-schedule">
+        <div class="page-title"><div><p class="eyebrow">Jadwal & Timer</p><h2>Jadwal Irigasi</h2></div><button class="primary">Tambah Jadwal</button></div>
+        <div class="panel schedule-grid" id="scheduleGrid"></div>
+      </section>
+
+      <section class="page" id="page-alerts">
+        <div class="page-title"><div><p class="eyebrow">Alert & Notifikasi</p><h2>Pusat Peringatan</h2></div><button class="secondary">Test Telegram</button></div>
+        <section class="panel"><div id="alertPageList" class="alert-list large"></div></section>
+      </section>
+
+      <section class="page" id="page-logs">
+        <div class="page-title"><div><p class="eyebrow">Data Log</p><h2>Audit & Command Log</h2></div><button class="secondary" id="exportLogBtn">Export CSV</button></div>
+        <section class="panel"><div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Actor</th><th>Aksi</th><th>Target</th><th>Status</th></tr></thead><tbody id="commandRows"></tbody></table></div></section>
+      </section>
+
+      <section class="page" id="page-settings">
+        <div class="page-title"><div><p class="eyebrow">Menu Parameter Sistem</p><h2>Parameter Sistem</h2></div></div>
+        <section class="panel split-panel">
+          <form id="parameterForm" class="smart-form">
+            <div class="tabs"><button type="button" class="tab active">Umum</button><button type="button" class="tab">Pompa</button><button type="button" class="tab">Zoning</button><button type="button" class="tab">Fertigasi</button><button type="button" class="tab">Sensor</button><button type="button" class="tab">Notifikasi</button></div>
+            <div class="form-grid">
+              <label>Mode Sistem Default<select name="systemModeDefault"><option>AUTO</option><option>MANUAL</option></select></label>
+              <label>Interval Baca Sensor<input name="sensorReadInterval" type="number"></label>
+              <label>Interval Kirim Data<input name="serverSendInterval" type="number"></label>
+              <label>Durasi Default Irigasi<input name="defaultIrrigationDuration" type="number"></label>
+              <label>Durasi Bilas Hujan<input name="rainFlushDuration" type="number"></label>
+              <label>Ambang Soil Rendah<input name="soilLowThreshold" type="number"></label>
+              <label>Ambang Soil Tinggi<input name="soilHighThreshold" type="number"></label>
+              <label>Satuan Suhu<input name="temperatureUnit"></label>
+              <label>Bahasa<input name="language"></label>
+            </div>
+            <div class="form-actions"><button type="reset" class="secondary">Reset</button><button type="submit" class="primary">Simpan</button></div>
+          </form>
+          <aside class="info-stack"><div class="info-card"><h4>Keterangan</h4><p>Parameter berlaku global dan mempengaruhi simulasi backend. Pada mode produksi nilai ini disimpan di database.</p></div><div class="info-card"><h4>Fitur Lainnya</h4><ul><li>Backup / Restore konfigurasi</li><li>Update firmware OTA</li><li>Reboot remote</li><li>Export data log</li></ul></div></aside>
+        </section>
+      </section>
+
+      <section class="legend-panel">
+        <span><i class="dot green"></i>ONLINE</span><span><i class="dot red"></i>OFFLINE</span><span><i class="dot blue"></i>AKTIF</span><span><i class="dot amber"></i>STANDBY</span><span><i class="dot danger"></i>ALERT</span><span><i class="drop open"></i>Valve OPEN</span><span><i class="drop close"></i>Valve CLOSE</span><span>ESP32</span><span>LoRa SX1278</span><span>4G LTE</span><span>Telegram Bot</span>
+      </section>
+    </section>
+  </main>
+
+  <div id="toastHost" class="toast-host"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# Local secrets and runtime configuration
+.env
+.env.*
+!.env.example
+
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Runtime logs and tunnel output
+*.log
+cloudflared.log
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node artifacts if the frontend is later migrated to a build tool
+node_modules/
+dist/
+build/
